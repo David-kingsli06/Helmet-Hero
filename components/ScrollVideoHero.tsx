@@ -15,13 +15,11 @@ const getFrameUrl = (_folder: string, frameNumber: number) =>
 export default function ScrollVideoHero() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
 
   // States
   const [progress, setProgress] = useState<number>(0);
   const [loadPercentage, setLoadPercentage] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [mode, setMode] = useState<"frames" | "video">("frames");
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   // Check reduced motion preference
@@ -39,37 +37,35 @@ export default function ScrollVideoHero() {
 
   // Frame loading, canvas drawing and scroll playback
   useEffect(() => {
-    const canvas = mode === "frames" ? canvasRef.current : null;
+    const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d", { alpha: false });
+    if (!canvas || !ctx) return;
 
     let targetFrame = 0;
     let drawnBitmap: ImageBitmap | null = null;
     let drawRequest = 0;
 
-    const store =
-      canvas && ctx
-        ? createFrameStore({
-            scenes: [{ folder: "helmet", frameCount: TOTAL_FRAMES }],
-            getUrl: getFrameUrl,
-            windowSize: getDecodeWindowSize(),
-            // Decodes finish in bursts, so draw at most once per screen refresh.
-            onDecoded: () => {
-              if (drawRequest) return;
-              drawRequest = requestAnimationFrame(() => {
-                drawRequest = 0;
-                draw();
-              });
-            },
-            onProgress: (percent, ready) => {
-              setLoadPercentage(percent);
-              if (ready) setIsLoaded(true);
-            },
-          })
-        : null;
+    const store = createFrameStore({
+      scenes: [{ folder: "helmet", frameCount: TOTAL_FRAMES }],
+      getUrl: getFrameUrl,
+      windowSize: getDecodeWindowSize(),
+      // Decodes finish in bursts, so draw at most once per screen refresh.
+      onDecoded: () => {
+        if (drawRequest) return;
+        drawRequest = requestAnimationFrame(() => {
+          drawRequest = 0;
+          draw();
+        });
+      },
+      onProgress: (percent, ready) => {
+        setLoadPercentage(percent);
+        if (ready) setIsLoaded(true);
+      },
+    });
 
     // Draws the best available frame, skipping repeat draws.
     function draw() {
-      if (!ctx || !store) return;
+      if (!ctx) return;
       const nearest = store.getNearest(targetFrame);
       if (!nearest || nearest.bitmap === drawnBitmap) return;
       drawCover(ctx, nearest.bitmap);
@@ -86,17 +82,12 @@ export default function ScrollVideoHero() {
 
     const render = (value: number) => {
       setProgress(value);
-      if (store) {
-        const frame = Math.round(value * (TOTAL_FRAMES - 1));
-        if (frame !== targetFrame) {
-          targetFrame = frame;
-          store.setPlayhead(frame);
-        }
-        draw();
-      } else {
-        const video = videoRef.current;
-        if (video?.duration) video.currentTime = value * video.duration;
+      const frame = Math.round(value * (TOTAL_FRAMES - 1));
+      if (frame !== targetFrame) {
+        targetFrame = frame;
+        store.setPlayhead(frame);
       }
+      draw();
     };
 
     // Ease toward the scroll position so a wheel step plays through the frames
@@ -123,22 +114,18 @@ export default function ScrollVideoHero() {
     };
 
     const resizeObserver = new ResizeObserver(() => {
-      if (canvas && fitCanvas(canvas)) {
+      if (fitCanvas(canvas)) {
         drawnBitmap = null; // resizing clears the canvas
         draw();
       }
       onScroll();
     });
-    if (canvas) {
-      resizeObserver.observe(canvas);
-      fitCanvas(canvas);
-    }
-    store?.start();
+    resizeObserver.observe(canvas);
+    fitCanvas(canvas);
+    store.start();
     // Start where the page already is, without animating from the top.
-    if (store) {
-      targetFrame = Math.round(current * (TOTAL_FRAMES - 1));
-      store.setPlayhead(targetFrame);
-    }
+    targetFrame = Math.round(current * (TOTAL_FRAMES - 1));
+    store.setPlayhead(targetFrame);
     window.addEventListener("scroll", onScroll, { passive: true });
     loop = requestAnimationFrame(tick);
 
@@ -147,9 +134,9 @@ export default function ScrollVideoHero() {
       resizeObserver.disconnect();
       cancelAnimationFrame(loop);
       cancelAnimationFrame(drawRequest);
-      store?.destroy();
+      store.destroy();
     };
-  }, [mode, prefersReducedMotion]);
+  }, [prefersReducedMotion]);
 
   return (
     <section
@@ -163,23 +150,12 @@ export default function ScrollVideoHero() {
         Sticky Viewport occupies full 100vh directly from the top (top-0)
       */}
       <div className="sticky top-0 left-0 w-full h-screen overflow-hidden flex items-center justify-center bg-[#050507]">
-        {/* Cinematic Canvas or Fallback Video - Clean, raw original frame with NO shadow overlay */}
-        {mode === "frames" ? (
-          <canvas
-            ref={canvasRef}
-            className="w-full h-full object-cover select-none pointer-events-none"
-            style={{ display: "block" }}
-          />
-        ) : (
-          <video
-            ref={videoRef}
-            src="/helmet-hero.mp4"
-            muted
-            playsInline
-            preload="auto"
-            className="w-full h-full object-cover select-none pointer-events-none"
-          />
-        )}
+        {/* Cinematic Canvas - Clean, raw original frame with NO shadow overlay */}
+        <canvas
+          ref={canvasRef}
+          className="w-full h-full object-cover select-none pointer-events-none"
+          style={{ display: "block" }}
+        />
 
         {/* Narrative Scene Titles */}
         <SceneTitles scenes={SCENES} currentProgress={progress} />
@@ -194,27 +170,6 @@ export default function ScrollVideoHero() {
           </div>
         )}
 
-        {/* Source Switcher */}
-        <div className="absolute bottom-4 right-6 z-30 hidden lg:flex items-center gap-3 text-[9px] font-mono tracking-widest text-zinc-600">
-          <span>SOURCE:</span>
-          <button
-            onClick={() => setMode("frames")}
-            className={`transition-colors ${
-              mode === "frames" ? "text-red-400 font-bold" : "hover:text-zinc-400"
-            }`}
-          >
-            240-WEBP
-          </button>
-          <span>/</span>
-          <button
-            onClick={() => setMode("video")}
-            className={`transition-colors ${
-              mode === "video" ? "text-red-400 font-bold" : "hover:text-zinc-400"
-            }`}
-          >
-            MP4-SCRUB
-          </button>
-        </div>
       </div>
     </section>
   );

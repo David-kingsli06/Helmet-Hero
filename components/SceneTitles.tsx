@@ -13,18 +13,13 @@ export default function SceneTitles({
 }: SceneTitlesProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-6 sm:p-8 md:p-12">
-      {/* Top telemetry & frame indicator - clean and unclipped */}
+      {/* Top label - clean and unclipped */}
       <div className="flex items-start justify-between w-full pt-2 text-[10px] font-mono tracking-widest text-zinc-500">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
           <span className="text-zinc-400 uppercase tracking-[0.2em]">
             CINEMATIC PROTOCOL // 01-05
           </span>
-        </div>
-        <div className="hidden sm:flex items-center gap-4 text-zinc-400">
-          <span>PROGRESS // {Math.round(currentProgress * 100)}%</span>
-          <span className="text-zinc-700">|</span>
-          <span className="text-red-400/90 font-mono">SCENE CHOP ACTIVE</span>
         </div>
       </div>
 
@@ -110,15 +105,15 @@ export default function SceneTitles({
       <div className="flex items-end justify-between w-full pb-2 text-[10px] font-mono tracking-widest text-zinc-500">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-red-600 shadow-[0_0_8px_#dc2626]" />
-          <span className="text-zinc-400 uppercase text-[9px] sm:text-[10px]">
+          <span className="text-white uppercase text-[9px] sm:text-[10px] [text-shadow:0_1px_6px_rgba(0,0,0,0.8)]">
             SCROLL TO SCRUB TIMELINE
           </span>
         </div>
 
         {/* Scroll indicator */}
-        <div className="flex flex-col items-center gap-1 text-zinc-500">
-          <span className="text-[8px] uppercase tracking-[0.2em] text-zinc-500">SCROLL</span>
-          <div className="w-3.5 h-6 rounded-full border border-zinc-700/80 flex items-start justify-center p-0.5">
+        <div className="flex flex-col items-center gap-1 text-white">
+          <span className="text-[8px] uppercase tracking-[0.2em] [text-shadow:0_1px_6px_rgba(0,0,0,0.8)]">SCROLL</span>
+          <div className="w-3.5 h-6 rounded-full border border-white/80 flex items-start justify-center p-0.5">
             <span className="w-1 h-1.5 rounded-full bg-red-500 animate-bounce" />
           </div>
         </div>
