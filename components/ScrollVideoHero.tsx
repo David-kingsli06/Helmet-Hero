@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SCENES, TOTAL_FRAMES, FRAME_PATH_PATTERN } from "./heroConfig";
 import SceneTitles from "./SceneTitles";
+import { createFrameStore, getDecodeWindowSize } from "@/lib/frameStore";
+import { drawCover, fitCanvas } from "@/lib/canvas";
+
+// Time constant of the easing toward the scroll position, in seconds.
+const SMOOTHING_SECONDS = 0.12;
+
+const getFrameUrl = (_folder: string, frameNumber: number) =>
+  FRAME_PATH_PATTERN(frameNumber);
 
 export default function ScrollVideoHero() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-
-  // Loaded frame images cache
-  const imagesRef = useRef<HTMLImageElement[]>([]);
-  const currentRenderedFrameRef = useRef<number>(-1);
-  const rafIdRef = useRef<number | null>(null);
 
   // States
   const [progress, setProgress] = useState<number>(0);
@@ -34,181 +37,119 @@ export default function ScrollVideoHero() {
     return () => mediaQuery.removeEventListener("change", handleChange);
   }, []);
 
-  // Preload frames in chunks
+  // Frame loading, canvas drawing and scroll playback
   useEffect(() => {
-    let isCancelled = false;
-    const images: HTMLImageElement[] = new Array(TOTAL_FRAMES);
-    let loadedCount = 0;
+    const canvas = mode === "frames" ? canvasRef.current : null;
+    const ctx = canvas?.getContext("2d", { alpha: false });
 
-    const loadFrame = (index: number): Promise<HTMLImageElement> => {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.src = FRAME_PATH_PATTERN(index);
-        img.onload = () => {
-          loadedCount++;
-          if (!isCancelled) {
-            setLoadPercentage(Math.round((loadedCount / TOTAL_FRAMES) * 100));
-          }
-          resolve(img);
-        };
-        img.onerror = () => {
-          console.warn(`Frame ${index} failed.`);
-          resolve(img);
-        };
-        images[index - 1] = img;
-      });
-    };
+    let targetFrame = 0;
+    let drawnBitmap: ImageBitmap | null = null;
+    let drawRequest = 0;
 
-    // Priority chunk: first 15 frames for instant rendering
-    const priorityIndices = Array.from({ length: 15 }, (_, i) => i + 1);
-    Promise.all(priorityIndices.map(loadFrame)).then(() => {
-      if (isCancelled) return;
-      imagesRef.current = images;
-      setIsLoaded(true);
-      renderFrame(1);
+    const store =
+      canvas && ctx
+        ? createFrameStore({
+            scenes: [{ folder: "helmet", frameCount: TOTAL_FRAMES }],
+            getUrl: getFrameUrl,
+            windowSize: getDecodeWindowSize(),
+            // Decodes finish in bursts, so draw at most once per screen refresh.
+            onDecoded: () => {
+              if (drawRequest) return;
+              drawRequest = requestAnimationFrame(() => {
+                drawRequest = 0;
+                draw();
+              });
+            },
+            onProgress: (percent, ready) => {
+              setLoadPercentage(percent);
+              if (ready) setIsLoaded(true);
+            },
+          })
+        : null;
 
-      // Background load remaining frames in small batches
-      const remainingIndices = Array.from(
-        { length: TOTAL_FRAMES - 15 },
-        (_, i) => i + 16
-      );
-      
-      const batchSize = 12;
-      const loadBatches = async () => {
-        for (let i = 0; i < remainingIndices.length; i += batchSize) {
-          if (isCancelled) break;
-          const chunk = remainingIndices.slice(i, i + batchSize);
-          await Promise.all(chunk.map(loadFrame));
-        }
-      };
-      loadBatches();
-    });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, []);
-
-  // Frame drawer on Canvas with aspect-ratio cover - completely clean and raw
-  const renderFrame = useCallback((frameIndex: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
-
-    const img = imagesRef.current[frameIndex - 1];
-    if (!img || !img.complete || img.naturalWidth === 0) {
-      return;
+    // Draws the best available frame, skipping repeat draws.
+    function draw() {
+      if (!ctx || !store) return;
+      const nearest = store.getNearest(targetFrame);
+      if (!nearest || nearest.bitmap === drawnBitmap) return;
+      drawCover(ctx, nearest.bitmap);
+      drawnBitmap = nearest.bitmap;
     }
 
-    currentRenderedFrameRef.current = frameIndex;
-
-    const cw = canvas.width;
-    const ch = canvas.height;
-
-    // Calculate aspect fill cover
-    const imgRatio = img.naturalWidth / img.naturalHeight;
-    const canvasRatio = cw / ch;
-
-    let renderW = cw;
-    let renderH = ch;
-    let offsetX = 0;
-    let offsetY = 0;
-
-    if (canvasRatio > imgRatio) {
-      renderW = cw;
-      renderH = cw / imgRatio;
-      offsetY = (ch - renderH) / 2;
-    } else {
-      renderH = ch;
-      renderW = ch * imgRatio;
-      offsetX = (cw - renderW) / 2;
-    }
-
-    ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
-  }, []);
-
-  // Resize canvas according to container dimensions and DPR
-  useEffect(() => {
-    const handleResize = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      canvas.width = Math.floor(rect.width * dpr);
-      canvas.height = Math.floor(rect.height * dpr);
-
-      const frameToDraw =
-        currentRenderedFrameRef.current > 0
-          ? currentRenderedFrameRef.current
-          : 1;
-      renderFrame(frameToDraw);
+    const readScroll = () => {
+      const container = containerRef.current;
+      if (!container) return 0;
+      const rect = container.getBoundingClientRect();
+      const scrollable = rect.height - window.innerHeight;
+      return scrollable > 0 ? Math.max(0, Math.min(1, -rect.top / scrollable)) : 0;
     };
 
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, [renderFrame]);
-
-  // Main scroll loop
-  useEffect(() => {
-    let ticking = false;
-
-    const updateScroll = () => {
-      if (!containerRef.current) {
-        ticking = false;
-        return;
-      }
-
-      const rect = containerRef.current.getBoundingClientRect();
-      const totalScrollable = rect.height - window.innerHeight;
-
-      if (totalScrollable <= 0) {
-        ticking = false;
-        return;
-      }
-
-      // Calculate progress 0 -> 1 based on full top edge
-      const rawProgress = -rect.top / totalScrollable;
-      const clampedProgress = Math.max(0, Math.min(1, rawProgress));
-
-      setProgress(clampedProgress);
-
-      if (mode === "frames") {
-        const targetFrame = Math.min(
-          TOTAL_FRAMES,
-          Math.max(1, Math.round(clampedProgress * (TOTAL_FRAMES - 1)) + 1)
-        );
-
-        if (targetFrame !== currentRenderedFrameRef.current) {
-          renderFrame(targetFrame);
+    const render = (value: number) => {
+      setProgress(value);
+      if (store) {
+        const frame = Math.round(value * (TOTAL_FRAMES - 1));
+        if (frame !== targetFrame) {
+          targetFrame = frame;
+          store.setPlayhead(frame);
         }
-      } else if (mode === "video" && videoRef.current) {
-        const vid = videoRef.current;
-        if (vid.duration) {
-          vid.currentTime = clampedProgress * vid.duration;
-        }
+        draw();
+      } else {
+        const video = videoRef.current;
+        if (video?.duration) video.currentTime = value * video.duration;
       }
+    };
 
-      ticking = false;
+    // Ease toward the scroll position so a wheel step plays through the frames
+    // in between. The loop stops once it has caught up.
+    let target = readScroll();
+    let current = target;
+    let loop = 0;
+    let lastTime = 0;
+    const tick = (time: number) => {
+      const elapsed = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 1 / 60);
+      lastTime = time;
+      const ease = prefersReducedMotion ? 1 : 1 - Math.exp(-elapsed / SMOOTHING_SECONDS);
+      current += (target - current) * ease;
+      const settled = Math.abs(target - current) * TOTAL_FRAMES < 0.1;
+      if (settled) current = target;
+      render(current);
+      loop = settled ? 0 : requestAnimationFrame(tick);
+      if (settled) lastTime = 0;
     };
 
     const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        rafIdRef.current = requestAnimationFrame(updateScroll);
-      }
+      target = readScroll();
+      if (!loop) loop = requestAnimationFrame(tick);
     };
 
+    const resizeObserver = new ResizeObserver(() => {
+      if (canvas && fitCanvas(canvas)) {
+        drawnBitmap = null; // resizing clears the canvas
+        draw();
+      }
+      onScroll();
+    });
+    if (canvas) {
+      resizeObserver.observe(canvas);
+      fitCanvas(canvas);
+    }
+    store?.start();
+    // Start where the page already is, without animating from the top.
+    if (store) {
+      targetFrame = Math.round(current * (TOTAL_FRAMES - 1));
+      store.setPlayhead(targetFrame);
+    }
     window.addEventListener("scroll", onScroll, { passive: true });
-    updateScroll();
+    loop = requestAnimationFrame(tick);
 
     return () => {
       window.removeEventListener("scroll", onScroll);
-      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      resizeObserver.disconnect();
+      cancelAnimationFrame(loop);
+      cancelAnimationFrame(drawRequest);
+      store?.destroy();
     };
-  }, [renderFrame, mode]);
+  }, [mode, prefersReducedMotion]);
 
   return (
     <section
@@ -247,7 +188,7 @@ export default function ScrollVideoHero() {
         {!isLoaded && (
           <div className="absolute top-0 left-0 right-0 z-40 h-[2px] bg-zinc-900">
             <div
-              className="h-full bg-red-600 transition-all duration-200 ease-out shadow-[0_0_8px_#ef4444]"
+              className="h-full bg-red-600 transition-[width] duration-200 ease-out shadow-[0_0_8px_#ef4444]"
               style={{ width: `${loadPercentage}%` }}
             />
           </div>

@@ -72,10 +72,9 @@ export default function SceneTitles({
               style={{
                 opacity,
                 transform: `translate3d(0, ${translateY}px, 0)`,
-                filter: `blur(${blur}px)`,
-                transition: "filter 0.2s ease-out",
+                filter: blur > 0.05 ? `blur(${blur}px)` : undefined,
               }}
-              className={`absolute top-1/2 -translate-y-1/2 left-0 right-0 flex flex-col ${alignClasses} max-w-lg lg:max-w-xl transition-transform duration-150 ease-out`}
+              className={`absolute top-1/2 -translate-y-1/2 left-0 right-0 flex flex-col ${alignClasses} max-w-lg lg:max-w-xl`}
             >
               {/* Scene Index & Tagline */}
               <div className="flex items-center gap-2 mb-2 text-[10px] font-mono tracking-[0.25em] text-red-500 uppercase">
@@ -96,7 +95,7 @@ export default function SceneTitles({
 
               {/* Telemetry badge */}
               {scene.telemetry && (
-                <div className="mt-4 inline-flex items-center gap-2.5 px-3 py-1 rounded bg-[#050507]/60 border border-zinc-800/60 backdrop-blur-md text-[9px] font-mono tracking-wider text-zinc-400">
+                <div className="mt-4 inline-flex items-center gap-2.5 px-3 py-1 rounded bg-[#050507]/85 border border-zinc-800/60 text-[9px] font-mono tracking-wider text-zinc-400">
                   <span className="text-red-500 font-semibold">{scene.telemetry.label}</span>
                   <span className="text-zinc-700">//</span>
                   <span className="text-zinc-300">{scene.telemetry.value}</span>
