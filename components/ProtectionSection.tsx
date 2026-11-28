@@ -12,7 +12,7 @@ export default function ProtectionSection() {
           <div className="lg:col-span-5">
             <div className="flex items-center gap-2 mb-3 text-[11px] font-mono tracking-[0.3em] text-red-500 uppercase">
               <span>02</span>
-              <span className="text-zinc-700">//</span>
+              <span className="text-zinc-700">{"//"}</span>
               <span>PROTECTION PHILOSOPHY</span>
             </div>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-light tracking-tight text-white mb-6 uppercase leading-[1.1]">

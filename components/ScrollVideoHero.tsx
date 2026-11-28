@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "../lib/useReducedMotion";
 import { useEffect, useRef, useState } from "react";
 import { SCENES, TOTAL_FRAMES, FRAME_PATH_PATTERN } from "./heroConfig";
 import SceneTitles from "./SceneTitles";
@@ -20,20 +21,7 @@ export default function ScrollVideoHero() {
   const [progress, setProgress] = useState<number>(0);
   const [loadPercentage, setLoadPercentage] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
-  // Check reduced motion preference
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mediaQuery.matches);
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      setPrefersReducedMotion(e.matches);
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, []);
+  const prefersReducedMotion = useReducedMotion();
 
   // Frame loading, canvas drawing and scroll playback
   useEffect(() => {

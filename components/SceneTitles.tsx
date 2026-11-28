@@ -74,7 +74,7 @@ export default function SceneTitles({
               {/* Scene Index & Tagline */}
               <div className="flex items-center gap-2 mb-2 text-[10px] font-mono tracking-[0.25em] text-red-500 uppercase">
                 <span>SCENE {scene.sceneNumber}</span>
-                <span className="text-zinc-700">//</span>
+                <span className="text-zinc-700">{"//"}</span>
                 <span className="text-zinc-400">{scene.tagline}</span>
               </div>
 
@@ -92,7 +92,7 @@ export default function SceneTitles({
               {scene.telemetry && (
                 <div className="mt-4 inline-flex items-center gap-2.5 px-3 py-1 rounded bg-[#050507]/85 border border-zinc-800/60 text-[9px] font-mono tracking-wider text-zinc-400">
                   <span className="text-red-500 font-semibold">{scene.telemetry.label}</span>
-                  <span className="text-zinc-700">//</span>
+                  <span className="text-zinc-700">{"//"}</span>
                   <span className="text-zinc-300">{scene.telemetry.value}</span>
                 </div>
               )}

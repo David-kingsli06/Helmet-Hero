@@ -66,7 +66,7 @@ export default function FinalCTA() {
         <div className="mt-24 pt-8 border-t border-zinc-900/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] font-mono text-zinc-600">
           <div className="flex items-center gap-4">
             <span>AURA MOTORSPORT DIVISION</span>
-            <span>//</span>
+            <span>{"//"}</span>
             <span>ALL RIGHTS RESERVED</span>
           </div>
           <div className="flex items-center gap-6 text-zinc-500">

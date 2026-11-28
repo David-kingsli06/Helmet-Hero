@@ -12,7 +12,7 @@ export default function ExperienceSection() {
       <div className="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
         <div className="flex items-center gap-2 mb-3 text-[11px] font-mono tracking-[0.3em] text-red-500 uppercase">
           <span>04</span>
-          <span className="text-zinc-700">//</span>
+          <span className="text-zinc-700">{"//"}</span>
           <span>RIDER SYNERGY</span>
         </div>
 
